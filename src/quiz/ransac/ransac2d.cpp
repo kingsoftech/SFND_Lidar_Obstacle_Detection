@@ -6,6 +6,7 @@
 #include "../../processPointClouds.h"
 // using templates for processPointClouds so also include .cpp to help linker
 #include "../../processPointClouds.cpp"
+#include "ransac.h"
 pcl::PointCloud<pcl::PointXYZ>::Ptr CreateData()
 {
     pcl::PointCloud<pcl::PointXYZ>::Ptr cloud(
@@ -89,115 +90,7 @@ std::unordered_set<int> Ransac(
     float distanceTol
 )
 {
-    std::unordered_set<int> inliersResult;
-
-    if (!cloud || cloud->size() < 3 || maxIterations <= 0)
-    {
-        return inliersResult;
-    }
-
-    // Random number generator
-    std::random_device rd;
-    std::mt19937 gen(rd());
-
-    std::uniform_int_distribution<int> dist(
-        0,
-        static_cast<int>(cloud->points.size()) - 1
-    );
-
-    // RANSAC iterations
-    while (maxIterations--)
-    {
-        std::unordered_set<int> inliers;
-
-        // Randomly select three distinct points
-        while (inliers.size() < 3)
-        {
-            inliers.insert(dist(gen));
-        }
-
-        // Retrieve the three selected points
-        auto itr = inliers.begin();
-
-        pcl::PointXYZ p1 = cloud->points[*itr];
-        itr++;
-
-        pcl::PointXYZ p2 = cloud->points[*itr];
-        itr++;
-
-        pcl::PointXYZ p3 = cloud->points[*itr];
-
-        // Convert points to vectors
-        std::vector<float> point1 = {p1.x, p1.y, p1.z};
-        std::vector<float> point2 = {p2.x, p2.y, p2.z};
-        std::vector<float> point3 = {p3.x, p3.y, p3.z};
-
-        // Calculate two vectors
-        std::vector<float> v1(3);
-        std::vector<float> v2(3);
-
-        for (int i = 0; i < 3; i++)
-        {
-            v1[i] = point2[i] - point1[i];
-            v2[i] = point3[i] - point1[i];
-        }
-
-        // Calculate cross product
-        std::vector<float> normal = {
-            v1[1] * v2[2] - v1[2] * v2[1],
-            v1[2] * v2[0] - v1[0] * v2[2],
-            v1[0] * v2[1] - v1[1] * v2[0]
-        };
-
-        // Plane coefficients
-        float a = normal[0];
-        float b = normal[1];
-        float c = normal[2];
-
-        float d = -(a * point1[0] +
-                    b * point1[1] +
-                    c * point1[2]);
-
-        // Calculate normal magnitude
-        float magnitude = std::sqrt(
-            a * a + b * b + c * c
-        );
-
-        // Reject degenerate plane
-        if (magnitude < 1e-8)
-            continue;
-
-        // Measure distance from every point to the plane
-        for (int index = 0;
-             index < cloud->points.size();
-             index++)
-        {
-            if (inliers.count(index) > 0)
-                continue;
-
-            const auto& point = cloud->points[index];
-
-            float distance = std::fabs(
-                a * point.x +
-                b * point.y +
-                c * point.z +
-                d
-            ) / magnitude;
-
-            if (distance <= distanceTol)
-            {
-                inliers.insert(index);
-            }
-        }
-
-        // Keep the largest inlier set
-        if (inliers.size() > inliersResult.size())
-        {
-            inliersResult = inliers;
-        }
-    }
-
-    return inliersResult;
+    return RansacPlane(cloud, maxIterations, distanceTol);
 }
 
 // ---------------------------------------------------------

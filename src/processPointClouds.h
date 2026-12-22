@@ -19,6 +19,9 @@
 #include <ctime>
 #include <chrono>
 #include "render/box.h"
+#include "quiz/ransac/ransac.h"
+#include "quiz/cluster/kdtree.h"
+#include "quiz/cluster/euclidean_cluster.h"
 
 template<typename PointT>
 class ProcessPointClouds {

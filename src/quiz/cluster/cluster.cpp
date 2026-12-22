@@ -6,6 +6,7 @@
 #include <chrono>
 #include <string>
 #include "kdtree.h"
+#include "euclidean_cluster.h"
 
 // Arguments:
 // window is the region to draw box around
@@ -76,44 +77,6 @@ void render2DTree(Node* node, pcl::visualization::PCLVisualizer::Ptr& viewer, Bo
 }
 
 
-void clusterHelper(
-	int indice,
-	const std::vector<std::vector<float>>& points,
-	std::vector<int>& cluster,
-	std::vector<bool>& processed,
-	KdTree* tree,
-	float distanceTol
-)
-{
-	processed[indice] = true;
-	cluster.push_back(indice);
-
-	std::vector<int> nearby = tree->search(points[indice], distanceTol);
-
-	for (int id : nearby)
-	{
-		if (!processed[id])
-			clusterHelper(id, points, cluster, processed, tree, distanceTol);
-	}
-}
-
-std::vector<std::vector<int>> euclideanCluster(const std::vector<std::vector<float>>& points, KdTree* tree, float distanceTol)
-{
-	std::vector<std::vector<int>> clusters;
-	std::vector<bool> processed(points.size(), false);
-
-	for (int i = 0; i < points.size(); i++)
-	{
-		if (processed[i])
-			continue;
-
-		std::vector<int> cluster;
-		clusterHelper(i, points, cluster, processed, tree, distanceTol);
-		clusters.push_back(cluster);
-	}
-
-	return clusters;
-}
 
 int main ()
 {

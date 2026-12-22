@@ -1,7 +1,12 @@
 /* \author Aaron Brown */
 // Quiz on implementing kd tree
 
-#include "../../render/render.h"
+#ifndef KDTREE_H_
+#define KDTREE_H_
+
+#include <cstddef>
+#include <cmath>
+#include <vector>
 
 
 // Structure to represent node of kd tree
@@ -99,3 +104,104 @@ struct KdTree
 
 
 };
+
+template<typename PointT>
+struct EuclideanKdNode
+{
+	float x;
+	float y;
+	float z;
+	int id;
+	EuclideanKdNode* left;
+	EuclideanKdNode* right;
+
+	EuclideanKdNode(const PointT& point, int setId)
+	: x(point.x), y(point.y), z(point.z), id(setId), left(NULL), right(NULL)
+	{}
+
+	~EuclideanKdNode()
+	{
+		delete left;
+		delete right;
+	}
+};
+
+template<typename PointT>
+struct EuclideanKdTree
+{
+	EuclideanKdNode<PointT>* root;
+
+	EuclideanKdTree()
+	: root(NULL)
+	{}
+
+	~EuclideanKdTree()
+	{
+		delete root;
+	}
+
+	EuclideanKdNode<PointT>* insertHelper(
+		EuclideanKdNode<PointT>* node,
+		const PointT& point,
+		int id,
+		unsigned int depth
+	)
+	{
+		if (!node)
+			return new EuclideanKdNode<PointT>(point, id);
+
+		unsigned int axis = depth % 3;
+		float nodeCoordinate = axis == 0 ? node->x : (axis == 1 ? node->y : node->z);
+		float pointCoordinate = axis == 0 ? point.x : (axis == 1 ? point.y : point.z);
+
+		if (pointCoordinate < nodeCoordinate)
+			node->left = insertHelper(node->left, point, id, depth + 1);
+		else
+			node->right = insertHelper(node->right, point, id, depth + 1);
+
+		return node;
+	}
+
+	void insert(const PointT& point, int id)
+	{
+		root = insertHelper(root, point, id, 0);
+	}
+
+	void searchHelper(
+		EuclideanKdNode<PointT>* node,
+		unsigned int depth,
+		float targetX,
+		float targetY,
+		float targetZ,
+		float distanceTol,
+		std::vector<int>& ids
+	)
+	{
+		if (!node)
+			return;
+
+		float dx = node->x - targetX;
+		float dy = node->y - targetY;
+		float dz = node->z - targetZ;
+		if (dx * dx + dy * dy + dz * dz <= distanceTol * distanceTol)
+			ids.push_back(node->id);
+
+		unsigned int axis = depth % 3;
+		float nodeCoordinate = axis == 0 ? node->x : (axis == 1 ? node->y : node->z);
+		float targetCoordinate = axis == 0 ? targetX : (axis == 1 ? targetY : targetZ);
+
+		if (targetCoordinate - distanceTol <= nodeCoordinate)
+			searchHelper(node->left, depth + 1, targetX, targetY, targetZ, distanceTol, ids);
+		if (targetCoordinate + distanceTol >= nodeCoordinate)
+			searchHelper(node->right, depth + 1, targetX, targetY, targetZ, distanceTol, ids);
+	}
+
+	std::vector<int> search(const PointT& target, float distanceTol)
+	{
+		std::vector<int> ids;
+		searchHelper(root, 0, target.x, target.y, target.z, distanceTol, ids);
+		return ids;
+	}
+};
+
+#endif
